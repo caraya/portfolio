@@ -1,0 +1,232 @@
+---
+import { getCollection, render } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import { getTypePillColors } from '../../utils/typePillColors';
+
+type ProjectEntry =
+  | CollectionEntry<'ai-projects'>
+  | CollectionEntry<'code-projects'>
+  | CollectionEntry<'id-projects'>;
+
+export async function getStaticPaths() {
+  const isDev = import.meta.env.DEV;
+
+  let allProjects: ProjectEntry[] = [];
+
+  if (isDev) {
+    const [ai, code, id] = await Promise.all([
+      getCollection('ai-projects'),
+      getCollection('code-projects'),
+      getCollection('id-projects'),
+    ]);
+    allProjects = [...ai, ...code, ...id];
+  } else {
+    const results = await Promise.allSettled([
+      getCollection('ai-projects'),
+      getCollection('code-projects'),
+      getCollection('id-projects'),
+    ]);
+    allProjects = results.flatMap((result) =>
+      result.status === 'fulfilled' ? (result.value as ProjectEntry[]) : []
+    );
+  }
+
+  const publicProjects = allProjects.filter((project) => !project.data.draft);
+
+  const paths: Array<{
+    params: { collection: string; id: string };
+    props: { project: ProjectEntry };
+  }> = [];
+
+  for (const project of publicProjects) {
+    paths.push({
+      params: {
+        collection: project.collection,
+        id: project.id,
+      },
+      props: { project },
+    });
+  }
+
+  return paths;
+}
+
+interface Props {
+  project: ProjectEntry;
+}
+
+const { project } = Astro.props;
+const renderedProject = await render(project);
+const Content = renderedProject?.Content;
+const projectDate = project.data.date.toISOString().split('T')[0];
+const projectTypes = (project.data.types ?? []).map((type) => ({
+  label: type,
+  colors: getTypePillColors(type),
+}));
+
+const formatCollectionName = (value: string) => {
+  if (value === 'ai-projects') {
+    return 'AI Projects';
+  }
+
+  return value
+    .split('-')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};
+
+const collectionDisplayName = formatCollectionName(project.collection);
+---
+
+<style is:global>
+  @scope (.project-detail) {
+    .wrapper .back-link {
+      grid-row: 1;
+      grid-column: 2 / -2;
+    }
+
+    .wrapper > main {
+      grid-row: 2;
+      grid-column: 2 / -2;
+    }
+
+    main > p:first-child {
+      margin-bottom: 1rem;
+    }
+
+    .detail-meta {
+      color: var(--color-gray-50);
+      margin-bottom: 2rem;
+    }
+
+    .detail-meta-core {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin: 0;
+    }
+
+    .detail-type-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+    }
+
+    .detail-type-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.3rem 0.7rem;
+      border: 1px solid var(--pill-border);
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--pill-text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .detail-content {
+      font-size: 1.05rem;
+      line-height: 1.7;
+    }
+
+    .detail-content :not(pre) > code {
+      font-size: 0.85em;
+      padding: 0.1em 0.35em;
+      border-radius: 0.25rem;
+      background-color: color-mix(in oklab, var(--color-gray-20, #d5d8df) 35%, white);
+    }
+
+    .detail-card {
+      border: 2px solid var(--color-black);
+      border-radius: 2rem;
+      padding: 1.5rem;
+      background: var(--color-white);
+    }
+
+  }
+</style>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{project.data.title}</title>
+    <link rel="preload" href="/css/main.css" as="style" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <link rel="preload" href="/css/prism.css" as="style" />
+    <link rel="stylesheet" href="/css/prism.css" />
+    <script is:inline>
+      window.Prism = window.Prism || {};
+      window.Prism.manual = true;
+    </script>
+    <script is:inline src="/js/prism/prism.js"></script>
+  </head>
+  <body class="project-detail">
+    <div class="wrapper">
+      <p class="back-link">&larr; <a href={`/${project.collection}`}>Back to {collectionDisplayName}</a></p>
+      <main>
+      <article class="detail-card">
+      <header class="detail-header">
+        <h1>{project.data.title}</h1>
+        <div class="detail-meta">
+          <p class="detail-meta-core">
+            <span>By {project.data.author}</span>
+            <span aria-hidden="true"> • </span>
+            <time datetime={projectDate}>
+              {project.data.date.toLocaleDateString('en-US', { dateStyle: 'long' })}
+            </time>
+          </p>
+          {projectTypes.length > 0 && (
+            <div class="detail-type-list" aria-label="Project types">
+              {projectTypes.map((type) => (
+                <span
+                  class="detail-type-pill"
+                  style={`--pill-bg: ${type.colors.background}; --pill-border: ${type.colors.border}; --pill-text: ${type.colors.text};`}
+                >
+                  {type.label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+        <div class="detail-content">
+          {Content && <Content />}
+        </div>
+        </article>
+      </main>
+    </div>
+    <script is:inline>
+      const codeBlocks = document.querySelectorAll('pre > code[class*="language-"]');
+
+      codeBlocks.forEach((code) => {
+        const pre = code.parentElement;
+        if (!pre) return;
+
+        const langClass = Array.from(code.classList).find((cls) => cls.startsWith('language-'));
+        if (langClass && !pre.classList.contains(langClass)) {
+          pre.classList.add(langClass);
+        }
+      });
+
+      const runPrismHighlight = () => {
+        if (window.Prism?.plugins?.autoloader) {
+          window.Prism.plugins.autoloader.languages_path = '/js/prism/components/';
+        }
+
+        if (window.Prism?.highlightAllUnder) {
+          window.Prism.highlightAllUnder(document.body);
+        }
+      };
+
+      if (document.readyState === 'complete') {
+        runPrismHighlight();
+      } else {
+        window.addEventListener('load', runPrismHighlight, { once: true });
+      }
+    </script>
+  </body>
+</html>

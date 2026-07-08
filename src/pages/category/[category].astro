@@ -1,0 +1,286 @@
+---
+// src/pages/category/[category].astro
+import { getCollection } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import { getTypePillColors } from '../../utils/typePillColors';
+
+// 1. Define a unified type alias to prevent TypeScript union collapse
+type ProjectEntry =
+  | CollectionEntry<'ai-projects'>
+  | CollectionEntry<'code-projects'>
+  | CollectionEntry<'id-projects'>;
+
+export async function getStaticPaths() {
+  const isDev = import.meta.env.DEV;
+  const uniqueCategories = ['ai-projects', 'code-projects', 'id-projects'] as const;
+
+  let allProjects: ProjectEntry[] = [];
+
+  if (isDev) {
+    // Strict Mode: Catch frontmatter errors instantly during local dev
+    const [ai, code, id] = await Promise.all([
+      getCollection('ai-projects'),
+      getCollection('code-projects'),
+      getCollection('id-projects'),
+    ]);
+    allProjects = [...ai, ...code, ...id];
+  } else {
+    // Forgiving Mode: Keep the production build alive if one collection fails
+    const results = await Promise.allSettled([
+      getCollection('ai-projects'),
+      getCollection('code-projects'),
+      getCollection('id-projects'),
+    ]);
+
+    allProjects = results.flatMap((result) =>
+      result.status === 'fulfilled' ? (result.value as ProjectEntry[]) : []
+    );
+  }
+
+  // Safely filter out drafts using the flat schema
+  const publicProjects = allProjects.filter((project) => !project.data.draft);
+
+  return uniqueCategories.map((category) => {
+    const filteredProjects = publicProjects
+      .filter((project) => project.collection === category)
+      .sort((a, b) => b.data.date.getTime() - a.data.date.getTime()) as ProjectEntry[];
+
+    return {
+      params: { category },
+      props: { projects: filteredProjects },
+    };
+  });
+}
+
+interface Props {
+  projects: ProjectEntry[];
+}
+
+const { category } = Astro.params;
+const { projects } = Astro.props;
+
+const formatCategoryName = (value: string) => {
+  if (value === 'ai-projects') {
+    return 'AI Projects';
+  }
+
+  return value
+    .split('-')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};
+
+const categoryDisplayName = formatCategoryName(category ?? '');
+
+import siteData from '../../data/site.json';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Category: {categoryDisplayName}</title>
+    <link rel="preload" href="/css/main.css" as="style" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={siteData.site_name}
+      href={`${Astro.site || ''}/rss.xml`}
+    />
+  </head>
+  <body class="category-page">
+    <div class="wrapper">
+      <header class="title-section">
+        <p><a href="/" class="back-link">&larr; Back to Home</a></p>
+        <h1>{categoryDisplayName}</h1>
+        <p>
+          {`A collection of articles covering ${categoryDisplayName} concepts, practices, and pipelines.`}
+        </p>
+      </header>
+
+      <main>
+        {projects.length === 0 ? (
+          <div class="no-posts">
+            <p>No projects published in this category yet.</p>
+          </div>
+        ) : (
+          <section class="posts-grid" aria-label={`Projects in ${categoryDisplayName}`}>
+            {projects.map((project) => {
+              const projectDate = project.data.date.toISOString().split('T')[0];
+              const projectTypes = (project.data.types ?? []).map((type) => ({
+                label: type,
+                colors: getTypePillColors(type),
+              }));
+              return (
+                <article class="post-card">
+                  <h2>
+                    <a href={`/${project.collection}/${project.id}`}>{project.data.title}</a>
+                  </h2>
+                  <div class="post-meta">
+                    <div class="post-meta-core">
+                      <span>By {project.data.author}</span>
+                      <span>&bull;</span>
+                      <time datetime={projectDate}>
+                        {project.data.date.toLocaleDateString("en-US", { dateStyle: "long" })}
+                      </time>
+                    </div>
+                    {projectTypes.length > 0 && (
+                      <div class="post-type-list" aria-label="Project types">
+                        {projectTypes.map((type) => (
+                          <span
+                            class="post-type-pill"
+                            style={`--pill-bg: ${type.colors.background}; --pill-border: ${type.colors.border}; --pill-text: ${type.colors.text};`}
+                          >
+                            {type.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {project.data.desc && (
+                    <p class="post-description">{project.data.desc}</p>
+                  )}
+                </article>
+              );
+            })}
+          </section>
+        )}
+      </main>
+    </div>
+  </body>
+</html>
+
+<style>
+  :root {
+    --color-bg: #0f172a;
+    --color-card-bg: #1e293b;
+    --color-text: #f8fafc;
+    --color-accent: #38bdf8;
+    --color-muted: #94a3b8;
+  }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, sans-serif;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    line-height: 1.6;
+    padding: 4rem 1rem;
+  }
+
+  .back-link {
+    color: var(--color-accent);
+    text-decoration: none;
+    display: inline-block;
+    font-weight: 500;
+    transition: transform 0.2s ease;
+  }
+
+  .title-section p:first-child {
+    margin-bottom: 1rem;
+  }
+
+  .back-link:hover {
+    transform: translateX(-4px);
+  }
+
+  .title-section {
+    border-bottom: 2px solid var(--color-card-bg);
+    padding-bottom: 1.5rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .title-section h1 {
+    font-size: 2.75rem;
+    margin: 0 0 0.5rem 0;
+    text-transform: capitalize;
+  }
+
+  .title-section p {
+    color: var(--color-muted);
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  .posts-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+
+  .post-card {
+    background-color: var(--color-card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    padding: 1.75rem;
+    border-radius: 12px;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+  }
+
+  .post-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-accent);
+  }
+
+  .post-card h2 {
+    margin: 0 0 0.75rem 0;
+    font-size: 1.5rem;
+  }
+
+  .post-card h2 a {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .post-card h2 a:hover {
+    color: var(--color-accent);
+  }
+
+  .post-meta {
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    margin-bottom: 1rem;
+  }
+
+  .post-meta-core {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0;
+  }
+
+  .post-type-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .post-type-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--pill-border);
+    border-radius: 999px;
+    background: var(--pill-bg);
+    color: var(--pill-text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .post-description {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 1rem;
+  }
+
+  .no-posts {
+    text-align: center;
+    padding: 4rem 2rem;
+    background-color: var(--color-card-bg);
+    border-radius: 12px;
+    color: var(--color-muted);
+  }
+</style>

@@ -1,0 +1,45 @@
+---
+import { Icon } from 'astro-icon/components';
+import ObfuscatedEmail from '../components/ObfuscatedEmail.astro';
+
+import siteData from '../data/site.json';
+---
+
+<footer>
+  <h2>Contact Me</h2>
+
+  <div class="social-contacts">
+    <ObfuscatedEmail email={siteData.email}>
+      <Icon name="mdi:email-outline" />
+    </ObfuscatedEmail>
+    { Object.entries(siteData.social_links).map(([platform, url]) => (
+      <a href={url} target="_blank" rel="noopener noreferrer" id={platform} aria-label={`Link to ${platform} profile`}>
+        <Icon name={`tabler:brand-${platform}`} />
+      </a>
+    )) }
+  </div>
+</footer>
+
+<style>
+
+  footer {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+
+    margin-block-start: 4rem;
+  }
+
+  [data-icon] {
+    font-size: 3rem;
+    color: #000;
+  }
+
+  .social-contacts {
+    grid-column: 2/-2;
+    display: flex;
+    flex-direction: row;
+    gap: 1rem;
+    justify-content: space-between;
+  }
+</style>

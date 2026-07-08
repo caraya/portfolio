@@ -1,0 +1,100 @@
+---
+// import Astro Image component
+import { Image } from 'astro:assets';
+// import images
+import InstructionalDesignImage from '../assets/id-header.png';
+import WebDevelopmentImage from '../assets/software.png';
+import AIImage from '../assets/ai.png';
+---
+
+<h2>Work Examples and Projects</h2>
+
+<div class="categories">
+  <div class="category">
+    <h3 class="cat-title">Instructional Design</h3>
+    <div class="cat-image">
+      <Image
+        src={InstructionalDesignImage}
+        widths={[360, 540, 720, InstructionalDesignImage.width]}
+        sizes="(max-width: 900px) 100vw, 30vw"
+        alt=""
+        loading="eager"
+      />
+
+    </div>
+    <div class="cat-description">
+      <p>These projects showcase my skills in instructional design, including curriculum development, e-learning modules, and training materials.</p>
+    </div>
+    <div class="cat-links">
+      <a href="/id-projects" class="cat-link">View Instructional Design Projects</a>
+    </div>
+
+  </div>
+
+  <div class="category">
+    <h3 class="cat-title">Web And Software Development</h3>
+    <div class="cat-image">
+      <Image
+        src={WebDevelopmentImage}
+        widths={[360, 540, 720, WebDevelopmentImage.width]}
+        sizes="(max-width: 900px) 100vw, 30vw"
+        alt=""
+        loading="lazy"
+      />
+    </div>
+    <div class="cat-description">
+      <p>These projects highlight my expertise in web and software development, including front-end and back-end development, as well as full-stack applications.</p>
+    </div>
+    <div class="cat-links">
+      <a href="/code-projects" class="cat-link">View Web and Software Development Projects</a>
+    </div>
+  </div>
+
+  <div class="category">
+    <h3 class="cat-title">AI and Machine Learning</h3>
+    <div class="cat-image">
+      <Image
+        src={AIImage}
+        widths={[360, 540, 720, AIImage.width]}
+        sizes="(max-width: 900px) 100vw, 30vw"
+        alt=""
+        loading="lazy"
+      />
+    </div>
+    <div class="cat-description">
+      <p>These projects demonstrate my proficiency in AI and machine learning, including data analysis, model development, and AI-driven applications.</p>
+    </div>
+    <div class="cat-links">
+      <a href="/ai-projects" class="cat-link">View AI and Machine Learning Projects</a>
+    </div>
+  </div>
+</div>
+
+<style>
+.category {
+  margin-block: 2rem;
+  padding: 1rem;
+  border: 2px solid black;
+  border-radius: 2rem;
+}
+
+.cat-title {
+  text-align: center;
+  text-transform: uppercase;
+  font-weight: bold;
+  font-size: 1.2rem;
+  margin-block-end: 0.5rem;
+}
+
+.cat-image > img {
+  margin-inline: 0;
+  aspect-ratio: 16/9;
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.cat-description {
+  margin-block: 2rem;
+}
+</style>
